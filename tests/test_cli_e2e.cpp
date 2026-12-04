@@ -214,9 +214,20 @@ NILKEY_TEST(a_duplicate_name_is_refused_and_changes_nothing) {
   NILKEY_EXPECT(AddRecord(dir, vault, master, "site", "first").status == 0);
   const Bytes before = ReadFile(vault);
 
-  const Run again = AddRecord(dir, vault, master, "site", "second");
+  // Only the master password is asked: the taken name is reported before the
+  // record password is requested.
+  const Run again = RunCli(dir, vault, {"add", "site"}, {{kMasterPrompt, master}});
+  NILKEY_EXPECT(again.answered);
   NILKEY_EXPECT(again.status == 1);
   NILKEY_EXPECT(Has(again.terminal, "a record with this name already exists"));
+  NILKEY_EXPECT(!Has(again.terminal, kRecordPrompt));
+  NILKEY_EXPECT(SameBytes(ReadFile(vault), before));
+
+  // With nothing more to ask, the check under the lock reports it.
+  const Run generated =
+      RunCli(dir, vault, {"add", "site", "--generate"}, {{kMasterPrompt, master}});
+  NILKEY_EXPECT(generated.status == 1);
+  NILKEY_EXPECT(Has(generated.terminal, "a record with this name already exists"));
   NILKEY_EXPECT(SameBytes(ReadFile(vault), before));
   NILKEY_EXPECT(Lookup(vault, master, "site").password == "first");
 }
