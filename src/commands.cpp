@@ -171,13 +171,28 @@ Result<LoadedVault> LoadWithMaster(const std::string& path, const SecureBuffer& 
   return LoadVault(path, guard.value().bytes(), policy);
 }
 
-// Opens the vault only to learn whether `master` is right, and drops it again.
-// A command that asks for more after the master password calls this first, so
-// a wrong one is reported before the user types anything else. It costs one key
-// derivation; the check under the lock in ChangeVault stays the one that counts.
-Status VerifyMaster(const std::string& path, const SecureBuffer& master, MemlockPolicy policy) {
+// Opens the vault only to check what was given so far, and drops it again. A
+// command that asks for more after the master password calls this first, so a
+// wrong password, or a record name that cannot work, is reported before the user
+// types anything else: `existing` has to name a record, and `taken` must not
+// name a different one. It costs one key derivation; the checks under the lock
+// in ChangeVault stay the ones that count.
+Status VerifyMaster(const std::string& path, const SecureBuffer& master, MemlockPolicy policy,
+                    std::optional<std::string_view> existing = std::nullopt,
+                    std::optional<std::string_view> taken = std::nullopt) {
   const Result<LoadedVault> loaded = LoadWithMaster(path, master, policy);
   if (!loaded.ok()) return loaded.error();
+  const Result<VaultReader> reader = loaded.value().vault.Open();
+  if (!reader.ok()) return reader.error();
+  std::optional<std::size_t> target;
+  if (existing.has_value()) {
+    target = reader.value().Find(AsBytes(*existing));
+    if (!target.has_value()) return make_error(ErrorCode::kNotFound);
+  }
+  if (taken.has_value()) {
+    const std::optional<std::size_t> owner = reader.value().Find(AsBytes(*taken));
+    if (owner.has_value() && owner != target) return make_error(ErrorCode::kAlreadyExists);
+  }
   return Ok();
 }
 
@@ -378,7 +393,9 @@ int RunAdd(const ParsedArgs& request, const Io& io) {
   std::optional<SecureBuffer> master(std::move(typed_master).value());
   // With --generate nothing more is asked, so ChangeVault's check is enough.
   if (!request.Has("generate")) {
-    if (const Status s = VerifyMaster(path.value(), *master, policy); !s.ok()) {
+    if (const Status s = VerifyMaster(path.value(), *master, policy, std::nullopt,
+                                      request.positionals[0]);
+        !s.ok()) {
       return ReportError(s.error(), io.err);
     }
   }
@@ -474,7 +491,9 @@ int RunUpdate(const ParsedArgs& request, const Io& io) {
   std::optional<SecureBuffer> master(std::move(typed_master).value());
   // Only a typed record password is a further prompt worth guarding.
   if (request.Has("prompt-password")) {
-    if (const Status s = VerifyMaster(path.value(), *master, policy); !s.ok()) {
+    if (const Status s =
+            VerifyMaster(path.value(), *master, policy, request.positionals[0], rename);
+        !s.ok()) {
       return ReportError(s.error(), io.err);
     }
   }
