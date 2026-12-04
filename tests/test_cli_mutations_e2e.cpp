@@ -201,8 +201,25 @@ NILKEY_TEST(update_can_rename_but_not_onto_another_record) {
   NILKEY_EXPECT(Has(taken.terminal, "a record with this name already exists"));
   const Bytes unchanged = ReadFile(vault);
 
+  // With a typed record password, the taken name is reported before it is asked.
+  const Run early = Update(dir, vault, {"alpha", "--rename", "beta", "--prompt-password"},
+                           {{kMasterPrompt, master}});
+  NILKEY_EXPECT(early.answered);
+  NILKEY_EXPECT(early.status == 1);
+  NILKEY_EXPECT(Has(early.terminal, "a record with this name already exists"));
+  NILKEY_EXPECT(!Has(early.terminal, kRecordPrompt));
+  NILKEY_EXPECT(SameBytes(ReadFile(vault), unchanged));
+
   const Run same = Update(dir, vault, {"alpha", "--rename", "alpha"}, {{kMasterPrompt, master}});
   NILKEY_EXPECT(same.status == 0);
+
+  // A record's own name is not taken.
+  const Run own = Update(dir, vault, {"alpha", "--rename", "alpha", "--prompt-password"},
+                         {{kMasterPrompt, master},
+                          {kRecordPrompt, "pw-alpha"},
+                          {kRepeatRecordPrompt, "pw-alpha"}});
+  NILKEY_EXPECT(own.answered);
+  NILKEY_EXPECT(own.status == 0);
 
   const Run renamed =
       Update(dir, vault, {"alpha", "--rename", "alpha two"}, {{kMasterPrompt, master}});
@@ -393,6 +410,15 @@ NILKEY_TEST(update_reports_a_missing_record_and_a_wrong_master_password) {
   const Run missing = Update(dir, vault, {"nope", "--username", "x"}, {{kMasterPrompt, master}});
   NILKEY_EXPECT(missing.status == 1);
   NILKEY_EXPECT(Has(missing.terminal, "record not found"));
+  NILKEY_EXPECT(SameBytes(ReadFile(vault), before));
+
+  // With a typed record password, the missing record is reported before it is
+  // asked.
+  const Run early = Update(dir, vault, {"nope", "--prompt-password"}, {{kMasterPrompt, master}});
+  NILKEY_EXPECT(early.answered);
+  NILKEY_EXPECT(early.status == 1);
+  NILKEY_EXPECT(Has(early.terminal, "record not found"));
+  NILKEY_EXPECT(!Has(early.terminal, kRecordPrompt));
   NILKEY_EXPECT(SameBytes(ReadFile(vault), before));
 
   const std::string secret = "must-not-appear";
