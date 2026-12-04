@@ -15,6 +15,15 @@ independent of the version of the program.
   `-DNILKEY_ENABLE_FUZZING=ON` (Clang). Their seed inputs run as ordinary tests
   in every build, and CI fuzzes each target for 60 seconds.
 
+### Fixed
+
+- **Record name errors are reported before the record prompts.** `add` without
+  `--generate` and `update --prompt-password` used to ask for the record
+  password twice and only then say that the name was already taken, the record
+  did not exist or the `--rename` target belonged to another record. They now
+  check the names when they open the vault to verify the master password, with
+  no extra key derivation. The check under the vault lock still decides.
+
 ## [0.2.1] - 2026-11-27
 
 ### Changed
