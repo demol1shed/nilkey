@@ -1,141 +1,141 @@
-# CLAUDE.md — `nilkey` Geliştirme Sözleşmesi ve Mühendislik Kuralları
+# CLAUDE.md — `nilkey` Development Contract and Engineering Rules
 
-Bu dosya, **`nilkey`** (Zero-Knowledge CLI Password Vault) açık kaynak C++20 projesinde çalışan yapay zekâ kodlama ajanları (Claude Code) için bağlayıcı çalışma kurallarını tanımlar.
+This file defines the binding working rules for AI coding agents (Claude Code) that work on **`nilkey`** (Zero-Knowledge CLI Password Vault), an open source C++20 project.
 
-Teknik gereksinimler, ikili dosya formatı, kriptografik parametreler ve test matrisi için tek doğruluk kaynağı (Single Source of Truth) proje kökündeki **`SPEC.md`** dosyasıdır. `SPEC.md` ile çelişen hiçbir varsayım yapma; belirsizlik görürsen kod yazmadan önce kullanıcıya sor.
-
----
-
-## 1. Rol, İletişim ve Çalışma Akışı (Zorunlu)
-
-* **Rol Dağılımı:** Sen kıdemli bir C++ sistem/güvenlik geliştiricisi olarak uygularsın; kullanıcı ise mimar ve güvenlik denetçisidir (code reviewer). Bu projenin temel hedeflerinden biri, güvenlik açısından kritik her satırın insan tarafından kolayca okunup denetlenebilmesidir.
-* **Dil Kuralı:**
-  * Kullanıcıyla tüm plan, açıklama, soru ve kod inceleme (review) iletişimi **Türkçe** yürütülür.
-  * Açık kaynak hijyeni gereği tüm kaynak kod, tanımlayıcılar, yorum satırları, CLI yardım/hata mesajları, test adları ve `README.md` **İngilizce** yazılır.
-* **Plan-First Onay Kapısı:**
-  1. Herhangi bir fazda veya görevde **kod yazmadan önce** mutlaka kısa bir uygulama planı ve oluşturulacak/değiştirilecek dosyaların listesini sun.
-  2. **Kullanıcı açık onay vermeden** dosya oluşturma veya kod değiştirme.
-* **Tek Faz Kuralı:** Tek seferde yalnızca aktif faz (`SPEC.md` Bölüm 11) üzerinde çalış. Bir fazın tüm testleri ASan + UBSan altında sıfır uyarıyla geçmeden ve kullanıcı onaylamadan sonraki faza geçme.
-* **Sadelik Kuralı:** Aşırı karmaşık template meta-programlama, gereksiz soyutlama katmanları veya "akıllı" tek satırlık hileler yazma. Açık, düz, okunabilir ve öngörülebilir C++20 yaz.
+The single source of truth (Single Source of Truth) for technical requirements, the binary file format, the cryptographic parameters and the test matrix is **`SPEC.md`** in the project root. Do not make any assumption that conflicts with `SPEC.md`; if you see an ambiguity, ask the user before writing code.
 
 ---
 
-## 2. Kesin Yasaklar (C++20 Güvenlik Korkulukları)
+## 1. Role, Communication and Workflow (Mandatory)
 
-Aşağıdaki kuralların ihlali kesinlikle kabul edilmez:
-
-1. **C++ İstisna Yasağı (`-fno-exceptions -fno-rtti`):**
-   * Kod tabanında ve testlerde `try`, `catch`, `throw` **ASLA** kullanma.
-   * Tüm hata dönebilen fonksiyonlar `[[nodiscard]] nilkey::Result<T, Error>` veya `[[nodiscard]] nilkey::Status` döndürmelidir.
-   * İstisna fırlatabilecek STL işlemlerinden (ör. `std::stoi`, sınır dışı `.at()`) kaçın; `std::from_chars` ve açık sınır kontrolleri kullan.
-2. **Hassas Veri İçin Standart Kap (Container) Yasağı:**
-   * Ana parola, türetilmiş anahtar, kayıt parolası veya şifresi çözülmüş TLV tamponları için `std::string`, `std::vector`, `std::stringstream` **ASLA** kullanma.
-   * Tüm hassas veriler yalnızca kopyalamaya kapalı RAII `nilkey::SecureBuffer` sınıfında tutulur.
-3. **C-String / `strlen` Yasağı (Parolalarda):**
-   * Parolalar Unicode karakterler ve gömülü `\0` (NUL) baytları içerebilir. Parola uzunlukları için asla `strlen` veya null-terminated C string varsayımı kullanma; her zaman uzunluk bilgisini taşıyan `SecureBuffer` / `std::span<const std::byte>` kullan.
-4. **Özel Kriptografi ve Zayıf RNG Yasağı:**
-   * Hiçbir şifreleme, KDF, MAC veya hash algoritmasını sıfırdan yazma.
-   * Rastgele veri üretimi için `std::rand`, `rand()`, `std::mt19937` veya `std::random_device` **ASLA** kullanma. Yalnızca `libsodium`'un `randombytes_buf()` ve önyargısız seçim için `randombytes_uniform()` fonksiyonlarını kullan.
-5. **Zamanlama Saldırısı (Timing Attack) Yasağı:**
-   * Anahtar, özet (hash), parola veya doğrulama verilerini karşılaştırırken `==`, `!=` veya `std::memcmp` **ASLA** kullanma. Yalnızca sabit zamanlı `sodium_memcmp()` kullan.
-6. **Dönüş Değeri Yoksayma Yasağı:**
-   * `sodium_init`, `sodium_mlock`, `sodium_mprotect_*`, `crypto_pwhash`, `crypto_aead_*`, `prctl`, `setrlimit`, `open`, `read`, `write`, `fsync`, `close`, `rename`, `unlink` çağrılarının dönüş değerleri **ASLA** yoksayılmaz.
-   * `read`/`write` çağrıları kısmi okuma/yazma ve `EINTR` döngülerini doğru biçimde işlemelidir.
-7. **Hassas Veri Loglama / Hata Sızıntısı Yasağı:**
-   * `Error` yapılarına, `stderr`/`stdout` çıktısına veya başarısız test mesajlarına asla parola, anahtar, nonce/plain TLV içeriği yazdırma.
-8. **Harici Bağımlılık Yasağı:**
-   * `libsodium` (>= 1.0.18) dışında üçüncü parti kütüphane (JSON, CLI kütüphanesi, Catch2, GoogleTest, OpenSSL vb.) **ASLA** ekleme. Testler kendi tek dosyalık `tests/test_framework.hpp` çerçevemiz ve `CTest` ile yazılır.
+* **Division of roles:** You implement as a senior C++ systems/security developer; the user is the architect and the security auditor (code reviewer). One of the core goals of this project is that every security-critical line can be easily read and audited by a human.
+* **Language rule:**
+  * All communication with the user (plans, explanations, questions and code review) is conducted in **Turkish**.
+  * For the sake of open source hygiene, all source code, identifiers, comments, CLI help/error messages, test names and all Markdown documents (`README.md`, `SPEC.md`, `CHANGELOG.md`, `CLAUDE.md`) are written in **English**.
+* **Plan-first approval gate:**
+  1. In any phase or task, **before writing code**, always present a short implementation plan and the list of files that will be created or changed.
+  2. Do not create files or change code **without the user's explicit approval**.
+* **Single-phase rule:** Work on only the active phase (`SPEC.md` Section 11) at a time. Do not move on to the next phase before all of a phase's tests pass under ASan + UBSan with zero warnings and the user has approved.
+* **Simplicity rule:** Do not write overly complex template metaprogramming, unnecessary abstraction layers, or "clever" one-line tricks. Write clear, plain, readable and predictable C++20.
 
 ---
 
-## 3. Mimari Uygulama İncelikleri
+## 2. Absolute Prohibitions (C++20 Security Guardrails)
 
-* **`SecureBuffer` Bitişik Ayırma:** `sodium_malloc()` her ayırmada guard page nedeniyle 3-4 ekstra sanal bellek sayfası harcar. Küçük her kayıt alanı için ayrı `sodium_malloc` çağırmak yerine, açık TLV yükünü ve anahtarları az sayıda bitişik blokta yönet.
-* **Hibrit `RLIMIT_MEMLOCK` Kontrolü:** `sodium_malloc()` kilitleme başarısız olsa bile kilitlenmemiş bellek döndürebilir; bu nedenle `sodium_mlock()` dönüş değeri ayrıca doğrulanmalıdır. Varsayılan davranış **fail-closed** (hata ver + `nilkey doctor`'a yönlendir); yalnızca `--allow-unlocked-memory` açıkça verildiğinde `stderr`'e uyarı yazarak devam edilir.
-* **Yığın (Stack) Hijyeni:** Hassas anahtar türetme, şifre çözme ve parola okuma akışlarının sonunda `sodium_stackzero(4096)` çağır.
-* **`libsodium` Argon2id Paralellik Notu:** `crypto_pwhash()` dahili olarak `p = 1` kullanır. V1 dosya başlığında `kdf_parallelism = 1` yazılır; okuma sırasında `kdf_parallelism != 1` görülürse hata döndürülür.
-* **`fork()` Öncesi Bellek Temizliği:** Pano temizleyici alt süreç başlatılmadan önce tüm açık kasa tamponları ve anahtarlar sıfırlanıp serbest bırakılmış olmalıdır; alt sürece açık parola değil yalnızca `BLAKE2b` özeti aktarılır.
-* **KDF Test Maliyeti:** Üretim kodu `mem_kib >= 19456` ve `iterations >= 2` alt sınırını zorunlu tutar. Birim testlerin hızlı çalışması için yalnızca test hedefine özel derleme zamanı makrosu (`NILKEY_ALLOW_TEST_KDF`) tanımlanabilir; ana `nilkey` ikilisinde bu makro ASLA tanımlanmaz.
+A violation of the following rules is never acceptable:
+
+1. **C++ exception ban (`-fno-exceptions -fno-rtti`):**
+   * **NEVER** use `try`, `catch`, `throw` in the code base and in the tests.
+   * Every function that can return an error must return `[[nodiscard]] nilkey::Result<T, Error>` or `[[nodiscard]] nilkey::Status`.
+   * Avoid STL operations that can throw exceptions (e.g. `std::stoi`, an out-of-range `.at()`); use `std::from_chars` and explicit bounds checks.
+2. **Ban on standard containers for sensitive data:**
+   * **NEVER** use `std::string`, `std::vector` or `std::stringstream` for the master password, the derived key, a record password or decrypted TLV buffers.
+   * All sensitive data is held only in the copy-proof RAII class `nilkey::SecureBuffer`.
+3. **C-string / `strlen` ban (for passwords):**
+   * Passwords can contain Unicode characters and embedded `\0` (NUL) bytes. Never use `strlen` or a null-terminated C string assumption for password lengths; always use `SecureBuffer` / `std::span<const std::byte>`, which carry their length.
+4. **Ban on custom cryptography and weak RNGs:**
+   * Never write any encryption, KDF, MAC or hash algorithm from scratch.
+   * **NEVER** use `std::rand`, `rand()`, `std::mt19937` or `std::random_device` to generate random data. Use only `libsodium`'s `randombytes_buf()` and, for unbiased selection, `randombytes_uniform()`.
+5. **Timing attack ban:**
+   * **NEVER** use `==`, `!=` or `std::memcmp` when comparing keys, digests (hashes), passwords or verification data. Use only the constant-time `sodium_memcmp()`.
+6. **Ban on ignoring return values:**
+   * The return values of the calls `sodium_init`, `sodium_mlock`, `sodium_mprotect_*`, `crypto_pwhash`, `crypto_aead_*`, `prctl`, `setrlimit`, `open`, `read`, `write`, `fsync`, `close`, `rename`, `unlink` are **NEVER** ignored.
+   * `read`/`write` calls must handle partial reads/writes and `EINTR` loops correctly.
+7. **Ban on logging sensitive data / leaking it through errors:**
+   * Never print a password, a key, or nonce/plain TLV content into `Error` structures, into `stderr`/`stdout` output, or into failed test messages.
+8. **Ban on external dependencies:**
+   * **NEVER** add a third-party library (JSON, a CLI library, Catch2, GoogleTest, OpenSSL and the like) other than `libsodium` (>= 1.0.18). Tests are written with our own single-file `tests/test_framework.hpp` framework and `CTest`.
 
 ---
 
-## 4. Derleme ve Doğrulama Kapısı (Definition of Done)
+## 3. Architectural Implementation Details
 
-Bir fazı veya değişikliği "tamamlandı" olarak bildirmeden önce aşağıdaki komutları **bizzat çalıştır** ve sonuçlarını özetle:
+* **`SecureBuffer` contiguous allocation:** Because of the guard pages, `sodium_malloc()` spends 3-4 extra virtual memory pages on every allocation. Instead of calling a separate `sodium_malloc` for every small record field, manage the plaintext TLV payload and the keys in a small number of contiguous blocks.
+* **Hybrid `RLIMIT_MEMLOCK` check:** `sodium_malloc()` can return unlocked memory even if locking fails; for this reason the return value of `sodium_mlock()` must be verified separately. The default behavior is **fail-closed** (give an error + direct the user to `nilkey doctor`); only when `--allow-unlocked-memory` is given explicitly does it continue, writing a warning to `stderr`.
+* **Stack hygiene:** At the end of sensitive key derivation, decryption and password reading flows, call `sodium_stackzero(4096)`.
+* **`libsodium` Argon2id parallelism note:** `crypto_pwhash()` uses `p = 1` internally. `kdf_parallelism = 1` is written in the V1 file header; when reading, an error is returned if `kdf_parallelism != 1` is seen.
+* **Memory cleanup before `fork()`:** Before the clipboard cleaner child process is started, all open vault buffers and keys must have been zeroed and released; no plaintext password is passed to the child process, only the `BLAKE2b` digest.
+* **KDF test cost:** Production code enforces the lower bounds `mem_kib >= 19456` and `iterations >= 2`. So that unit tests run quickly, a compile-time macro specific to the test target (`NILKEY_ALLOW_TEST_KDF`) can be defined; this macro is NEVER defined in the main `nilkey` binary.
+
+---
+
+## 4. Build and Verification Gate (Definition of Done)
+
+Before you report a phase or a change as "done", **run the following commands yourself** and summarize their results:
 
 ```bash
-# 1. Debug + ASan + UBSan + -Werror ile yapılandırma
+# 1. Configure with Debug + ASan + UBSan + -Werror
 cmake -B build-debug \
   -DCMAKE_BUILD_TYPE=Debug \
   -DNILKEY_ENABLE_SANITIZERS=ON
 
-# 2. Sıfır uyarı ile derleme
+# 2. Build with zero warnings
 cmake --build build-debug -j
 
-# 3. Tüm testlerin sanitizer altında çalıştırılması
+# 3. Run all the tests under the sanitizer
 ctest --test-dir build-debug --output-on-failure
 ```
 
-Release sertleştirme derlemesinin de bozulmadığını gerektiğinde doğrula:
+Also verify, when needed, that the release hardening build is not broken:
 ```bash
 cmake -B build-release -DCMAKE_BUILD_TYPE=Release -DNILKEY_ENABLE_SANITIZERS=OFF
 cmake --build build-release -j
 ```
 
-**Kabul Kriterleri:**
-* Derleyici uyarısı sayısı: **0** (`-Wall -Wextra -Werror -Wpedantic -Wconversion -Wshadow`).
-* ASan / UBSan bulgu sayısı: **0**.
-* Başarısız test sayısı: **0**.
+**Acceptance criteria:**
+* Number of compiler warnings: **0** (`-Wall -Wextra -Werror -Wpedantic -Wconversion -Wshadow`).
+* Number of ASan / UBSan findings: **0**.
+* Number of failed tests: **0**.
 
-**Sanitizer ve test kuralları:**
-* Sanitizer derlemesi `-fno-sanitize-recover=all` ile yapılır; aksi halde UBSan bulguyu yazıp çıkış kodu 0 ile devam eder ve "0 bulgu" kriteri CTest'te zorlanmaz. CTest ortamı `ASAN_OPTIONS` / `UBSAN_OPTIONS` değerlerini CMake'ten alır, elle ayarlanmaz.
-* `Result`/`Status` erişimi `std::get_if` ile yapılır; `std::get` kullanılmaz (`-fno-exceptions` altında yanlış alternatifte sessizce `abort` eder).
-* Test çatısı hata mesajına değer basmaz (yalnızca ifade metni ve `dosya:satır`); sır içeren baytlar `sodium_memcmp` tabanlı makroyla karşılaştırılır.
-* Yeni davranış yeni test gerektirir. Yeni test dosyası `CMakeLists.txt` içindeki ilgili hedefe eklenir.
-
----
-
-## 5. Faz Sonu Güvenlik Öz-Denetim Raporu
-
-Her fazın kodlaması ve test koşusu bittikten sonra kullanıcıya kısa bir **Güvenlik Öz-Denetim Özeti** sun:
-1. Oluşturulan/değiştirilen dosyalar ve kısa görevleri.
-2. Bellek güvenliği kontrolü (hangi tamponlar `SecureBuffer` ile yönetildi, sıfırlama ve `mprotect` akışı).
-3. Sınır/taşma ve hata yolu kontrolleri (hangi POSIX/`libsodium` dönüş değerleri ve tamsayı taşmaları denetlendi).
-4. Test ve ASan/UBSan koşu çıktısı özeti.
+**Sanitizer and test rules:**
+* The sanitizer build is made with `-fno-sanitize-recover=all`; otherwise UBSan prints the finding and carries on with exit code 0, and the "0 findings" criterion is not enforced in CTest. The CTest environment takes the `ASAN_OPTIONS` / `UBSAN_OPTIONS` values from CMake; they are not set by hand.
+* `Result`/`Status` access is done with `std::get_if`; `std::get` is not used (under `-fno-exceptions` it silently calls `abort` on the wrong alternative).
+* The test framework prints no value in an error message (only the expression text and `file:line`); bytes that contain secrets are compared with a `sodium_memcmp`-based macro.
+* New behavior requires a new test. A new test file is added to the relevant target in `CMakeLists.txt`.
 
 ---
 
-## 6. Faz Takibi
+## 5. End-of-Phase Security Self-Audit Report
 
-* **Mevcut Faz:** Yok (SPEC §11'deki Faz 0-4 tamamlandı)
-* **Tamamlanan Fazlar:** Faz 0 (Proje İskeleti ve Derleme Kapısı), PR #2; Faz 1 (Güvenli Bellek ve Süreç Sertleştirme), PR #5 ve #6; Faz 2 (Kriptografik Çekirdek ve Dosya Katmanı), PR #10, #11, #12 ve #13; Faz 3 (İkili TLV Serileştirme ve Kasa Veri Modeli), PR #15, #16 ve #17; Faz 4 (CLI, Terminal Girişi, Pano ve `doctor`), PR #18, #19, #20, #21, #22, #23, #24, #25, #26 ve #27.
+After the coding and the test run of each phase are finished, present the user with a short **Security Self-Audit Summary**:
+1. The files that were created/changed and their short tasks.
+2. Memory safety check (which buffers were managed with `SecureBuffer`, the zeroing and `mprotect` flow).
+3. Bounds/overflow and error path checks (which POSIX/`libsodium` return values and integer overflows were checked).
+4. A summary of the test and ASan/UBSan run output.
 
 ---
 
-## 7. Git İş Akışı
+## 6. Phase Tracking
 
-Geçmiş temiz tutulur: mantıksal noktalarda küçük, açıklayıcı commitler; tek commit = tek mantıksal değişiklik. Refactor, davranış değişikliği ve testler ayrı commit'lerdir ki inceleyen kod parça parça okuyabilsin. Commit mesajları ve PR metinleri **İngilizce**'dir.
+* **Current phase:** None (Phases 0-4 in SPEC §11 are complete)
+* **Completed phases:** Phase 0 (Project Skeleton and Build Gate), PR #2; Phase 1 (Secure Memory and Process Hardening), PR #5 and #6; Phase 2 (Cryptographic Core and File Layer), PR #10, #11, #12 and #13; Phase 3 (Binary TLV Serialization and the Vault Data Model), PR #15, #16 and #17; Phase 4 (CLI, Terminal Input, Clipboard and `doctor`), PR #18, #19, #20, #21, #22, #23, #24, #25, #26 and #27.
 
-* `main`'e doğrudan commit veya push **yok**. `<tür>/<kısa-açıklama>` biçiminde topic branch (ör. `build/phase-0-skeleton`, `docs/project-conventions`) → push → `gh pr create` (Summary + Test plan) → CI geçince PR ile merge → branch sil. Bir PR tek kaygı taşır.
-* **Merge yöntemi: rebase-merge** (doğrusal geçmiş, atomik commitler korunur). İstisna: PR'ın commitleri dağınık/WIP ise squash-merge; squash mesajı da aşağıdaki formata uymalıdır. Düz merge commit kullanılmaz.
-* Commit'lemeden önce kullanıcıya sor; push, tag ve release dışa dönük işlemlerdir, yalnızca kullanıcı isterse yapılır.
-* Her commit tek mantıksal değişikliktir, derlenir ve testleri geçer. PR'da WIP/fixup commit bırakılmaz (push öncesi `--amend`).
-* Asla secret, anahtar, `.vault` dosyası veya derleme çıktısı commit'lenmez; ilgisiz biçimlendirme değişikliği yapılmaz.
+---
 
-### Commit mesajları
+## 7. Git Workflow
+
+The history is kept clean: small, descriptive commits at logical points; one commit = one logical change. Refactoring, behavior changes and tests are separate commits so that the reviewer can read the code piece by piece. Commit messages and PR texts are in **English**.
+
+* There is **no** direct commit or push to `main`. A topic branch of the form `<type>/<short-description>` (e.g. `build/phase-0-skeleton`, `docs/project-conventions`) → push → `gh pr create` (Summary + Test plan) → merge with a PR once CI passes → delete the branch. A PR carries a single concern.
+* **Merge method: rebase-merge** (linear history, atomic commits are kept). Exception: if the PR's commits are scattered/WIP, squash-merge; the squash message must also follow the format below. Plain merge commits are not used.
+* Ask the user before committing; push, tag and release are outward-facing operations and are done only if the user asks.
+* Every commit is a single logical change, builds, and passes the tests. No WIP/fixup commits are left in a PR (`--amend` before push).
+* Never commit a secret, a key, a `.vault` file or build output; no unrelated formatting changes are made.
+
+### Commit messages
 
 Conventional Commits 1.0:
 
-* Konu: `<tür>(<opsiyonel-kapsam>): <emir kipi özet>`. Emir kipi ("add", "added" değil), iki noktadan sonra küçük harf, en fazla 72 karakter, sonda nokta yok. Kapsam modül/alanı belirtir (ör. `core`, `crypto`, `cli`).
-* Türler: `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`, `ci`, `chore`, `style`, `revert`.
-* Gövde (boş satırdan sonra, ~72 sütun): ne ve **neden**, nasıl değil. Önemsiz tek satırlıklar dışında zorunlu.
-* Kırıcı değişiklik: tür/kapsamdan sonra `!` ve `BREAKING CHANGE:` altbilgisi. Issue'lar altbilgide (`Fixes #123`, `Refs #123`).
-* PR başlığı aynı formatı izler; PR gövdesi **Summary** (ne ve neden) ve **Test plan** (çalıştırılan derleme/ctest komutları) içerir.
+* Subject: `<type>(<optional-scope>): <imperative summary>`. Imperative mood ("add", not "added"), lowercase after the colon, at most 72 characters, no period at the end. The scope names the module/area (e.g. `core`, `crypto`, `cli`).
+* Types: `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`, `ci`, `chore`, `style`, `revert`.
+* Body (after a blank line, ~72 columns): what and **why**, not how. Required except for trivial one-liners.
+* Breaking change: `!` after the type/scope and a `BREAKING CHANGE:` footer. Issues go in the footer (`Fixes #123`, `Refs #123`).
+* The PR title follows the same format; the PR body contains a **Summary** (what and why) and a **Test plan** (the build/ctest commands that were run).
 
-### Sürümler
+### Releases
 
-* SemVer 2.0 `MAJOR.MINOR.PATCH`: `feat` → MINOR, `fix`/`perf` → PATCH, kırıcı değişiklik → MAJOR (1.0.0 öncesinde MINOR). Ön sürümler `-rc.1`, `-beta.1`. Vault dosya formatı sürümü (`version` alanı) uygulama sürümünden bağımsızdır.
-* Tag: `vX.Y.Z` annotated (`git tag -a v1.2.0 -m "v1.2.0"`), yalnızca release PR'ı merge edildikten sonra varsayılan dalda. Yayımlanmış tag asla taşınmaz/silinmez; yeni patch çıkarılır.
-* `CHANGELOG.md`: Keep a Changelog biçimi (`Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, `Security`; en yeni üstte, `Unreleased` en üstte), son tag'den bu yana Conventional Commits'ten türetilir.
-* Release PR'ı: `chore(release): vX.Y.Z` başlıklı, yalnızca sürümü yükseltir ve `Unreleased`'ı yeni sürüm bölümüne taşır.
-* GitHub Release: `gh release create vX.Y.Z --title "vX.Y.Z" --notes-file <notes>`; ön sürümlerde `--prerelease`. Tag/release yalnızca kullanıcı isterse.
+* SemVer 2.0 `MAJOR.MINOR.PATCH`: `feat` → MINOR, `fix`/`perf` → PATCH, breaking change → MAJOR (MINOR before 1.0.0). Pre-releases are `-rc.1`, `-beta.1`. The vault file format version (the `version` field) is independent of the application version.
+* Tag: `vX.Y.Z` annotated (`git tag -a v1.2.0 -m "v1.2.0"`), only on the default branch after the release PR has been merged. A published tag is never moved or deleted; a new patch is released.
+* `CHANGELOG.md`: Keep a Changelog format (`Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, `Security`; newest first, `Unreleased` at the top), derived from Conventional Commits since the last tag.
+* Release PR: titled `chore(release): vX.Y.Z`, it only raises the version and moves `Unreleased` into the new version section.
+* GitHub Release: `gh release create vX.Y.Z --title "vX.Y.Z" --notes-file <notes>`; `--prerelease` for pre-releases. Tag/release only if the user asks.
