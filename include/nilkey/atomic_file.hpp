@@ -10,7 +10,7 @@
 //
 // There is no file lock: two processes that read-modify-write the same vault
 // at once are last-writer-wins. The layer that owns the read-modify-write
-// cycle (SPEC.md 8, "Eşzamanlı yazma") is responsible for that.
+// cycle (SPEC.md 8, "Concurrent writing") is responsible for that.
 
 #include <cstddef>
 #include <span>
