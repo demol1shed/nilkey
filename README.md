@@ -4,8 +4,9 @@ A zero-knowledge command-line password vault written in C++20 on top of
 [libsodium](https://libsodium.org). Secrets live in a single encrypted `.vault`
 file; the master password (or any hash of it) is never stored.
 
-> **Status: pre-alpha (all four planned phases are done: secure memory, crypto
-> core, vault file layer, vault data model, and the command line).**
+> **Status: pre-alpha (all planned phases, 0 to 4 in [`SPEC.md`](SPEC.md)
+> section 11, are done: the build skeleton, secure memory, the crypto core and
+> file layer, the vault data model, and the command line).**
 > The commands below work, but the design has not been independently audited and
 > the known limits are in [`SPEC.md`](SPEC.md) section 9.4. Do not store real
 > secrets with it yet.
