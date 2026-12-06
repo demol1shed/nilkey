@@ -326,7 +326,8 @@ Phase 4 implementation decisions and known limitations are in §9.4.
 
 **Known limitations:**
 * **Clipboard:**
-  * The Wayland (`wl-clipboard`) and `xsel` paths were not verified with the real tool; the development machine had only X11 and `xclip`. Only the argument patterns were tested, with a fake tool. It is not known whether `wl-copy` uses a temporary file under `$XDG_RUNTIME_DIR` while reading from stdin, nor whether `xsel --output` appends a trailing newline; if it does, the cleaner cannot match the digest and never clears the clipboard.
+  * The Wayland (`wl-clipboard`) path was not verified with the real tool; the development machine has only an X11 session. Only its argument patterns were tested, with a fake tool. It is not known whether `wl-copy` uses a temporary file under `$XDG_RUNTIME_DIR` while reading from stdin.
+  * The `xsel` path was verified by hand with xsel 1.2.1 on X11 (2026-12-06), with `xsel` as the only clipboard tool in `PATH`: `xsel --clipboard --output` adds no trailing newline, so the cleaner's digest matches; `get --timeout 3` left the password on the clipboard and cleared it when the time was up; text that somebody else had copied in between was left alone. This is a manual check; no test runs it.
   * Desktop clipboard history managers may keep the copy; on a real desktop one took over the clipboard selection at once. nilkey clears only the selection.
   * The clipboard tool's own process memory is not `mlock`ed and is not zeroed.
   * If the cleaner dies with `SIGKILL` or at session close, the clipboard is not cleared.
