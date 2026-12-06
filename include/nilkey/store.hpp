@@ -3,8 +3,8 @@
 
 // Loading and saving a vault on disk, and the lock that makes a
 // read-modify-write cycle safe against another nilkey process (SPEC.md 8,
-// "Eşzamanlı yazma"). The file layer (atomic_file.hpp) has no lock; this is the
-// layer that owns the cycle.
+// "Concurrent writing"). The file layer (atomic_file.hpp) has no lock; this is
+// the layer that owns the cycle.
 //
 // A mutating command takes the lock, loads, changes, saves and releases it.
 // Reading needs no lock: a save replaces the file with rename(), so a reader
