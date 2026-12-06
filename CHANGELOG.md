@@ -9,9 +9,17 @@ independent of the version of the program.
 
 ## [Unreleased]
 
+### Added
+
+- `AUDIT.md`, a reader's guide for reviewers: code map, how to check the
+  invariants, what the tests show and questions to ask.
+- `SECURITY.md`: findings are reported as public issues while the project is
+  pre-alpha.
+
 ### Changed
 
 - `SPEC.md` and `CLAUDE.md` are now in English, so that all documents are.
+- The README status box counts all five phases (0 to 4) of `SPEC.md` section 11.
 
 ## [0.2.2] - 2026-12-04
 

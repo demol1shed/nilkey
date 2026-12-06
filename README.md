@@ -9,7 +9,8 @@ file; the master password (or any hash of it) is never stored.
 > file layer, the vault data model, and the command line).**
 > The commands below work, but the design has not been independently audited and
 > the known limits are in [`SPEC.md`](SPEC.md) section 9.4. Do not store real
-> secrets with it yet.
+> secrets with it yet. [`AUDIT.md`](AUDIT.md) is a reader's guide for reviewers;
+> [`SECURITY.md`](SECURITY.md) says how to report a problem.
 
 ## Design goals
 
