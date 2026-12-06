@@ -19,7 +19,7 @@ file; the master password (or any hash of it) is never stored.
 - Auditable code: no exceptions, no RTTI, no third-party dependency other than
   libsodium.
 
-The full technical specification (in Turkish) is in [`SPEC.md`](SPEC.md).
+The full technical specification is in [`SPEC.md`](SPEC.md).
 
 ## Requirements
 

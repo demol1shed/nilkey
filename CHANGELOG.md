@@ -9,6 +9,10 @@ independent of the version of the program.
 
 ## [Unreleased]
 
+### Changed
+
+- `SPEC.md` and `CLAUDE.md` are now in English, so that all documents are.
+
 ## [0.2.2] - 2026-12-04
 
 ### Added
