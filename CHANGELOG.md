@@ -20,6 +20,7 @@ independent of the version of the program.
 
 - `SPEC.md` and `CLAUDE.md` are now in English, so that all documents are.
 - The README status box counts all five phases (0 to 4) of `SPEC.md` section 11.
+- `SPEC.md` section 9.4: the `xsel` clipboard path was checked by hand with the real tool; only the Wayland path is still unchecked.
 
 ## [0.2.2] - 2026-12-04
 
