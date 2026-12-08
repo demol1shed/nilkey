@@ -9,6 +9,8 @@ independent of the version of the program.
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-08
+
 ### Added
 
 - `AUDIT.md`, a reader's guide for reviewers: code map, how to check the
@@ -160,7 +162,8 @@ and what rests on design and review rather than on a test is listed in
 - **Build.** C++20 with `-fno-exceptions` and `-fno-rtti`; libsodium (1.0.18 or
   newer) is the only dependency. Linux only.
 
-[Unreleased]: https://github.com/demol1shed/nilkey/compare/v0.2.2...HEAD
+[Unreleased]: https://github.com/demol1shed/nilkey/compare/v0.2.3...HEAD
+[0.2.3]: https://github.com/demol1shed/nilkey/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/demol1shed/nilkey/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/demol1shed/nilkey/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/demol1shed/nilkey/compare/v0.1.0...v0.2.0
