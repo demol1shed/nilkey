@@ -13,18 +13,6 @@
 
 namespace nilkey {
 
-namespace {
-
-// Directory part of `path`; empty if there is none (the current directory).
-std::string DirectoryOf(const std::string& path) {
-  const std::size_t slash = path.rfind('/');
-  if (slash == std::string::npos) return "";
-  if (slash == 0) return "/";
-  return path.substr(0, slash);
-}
-
-}  // namespace
-
 Result<VaultLock> VaultLock::Acquire(const std::string& vault_path) {
   if (vault_path.empty()) return make_error(ErrorCode::kInvalidArgument);
   const std::string lock_path = vault_path + ".lock";
@@ -52,8 +40,8 @@ VaultLock::~VaultLock() {
 }
 
 Status EnsureParentDirectory(const std::string& vault_path) {
-  const std::string dir = DirectoryOf(vault_path);
-  if (dir.empty() || dir == "/") return Ok();  // The current or the root directory.
+  const std::string dir = ParentDirectory(vault_path);
+  if (dir == "." || dir == "/") return Ok();  // The current or the root directory.
 
   // Create every missing prefix: "a", "a/b", "a/b/c".
   for (std::size_t end = 1; end <= dir.size(); ++end) {

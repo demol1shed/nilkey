@@ -10,7 +10,6 @@
 #include <sys/types.h>
 
 #include <cstdint>
-#include <string>
 #include <string_view>
 
 namespace nilkey {
@@ -55,9 +54,6 @@ struct Check {
 // Changing (`add`, `update`, `delete`, `passwd`) holds the payload twice (SPEC.md
 // 6.4), plus an allowance that covers the 64 KiB notes input buffer.
 [[nodiscard]] std::uint64_t LockedBytesToChange(std::uint32_t payload_len, std::uint64_t page_size);
-
-// The directory part of `path`: "." if it has none, "/" for a file in the root.
-[[nodiscard]] std::string ParentDirectory(const std::string& path);
 
 }  // namespace nilkey
 

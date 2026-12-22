@@ -18,7 +18,6 @@ using nilkey::CountSwapAreas;
 using nilkey::Finding;
 using nilkey::LockedBytesToChange;
 using nilkey::LockedBytesToRead;
-using nilkey::ParentDirectory;
 
 namespace {
 
@@ -139,13 +138,6 @@ NILKEY_TEST(reading_needs_less_than_changing) {
 NILKEY_TEST(a_zero_page_size_does_not_divide_by_zero) {
   NILKEY_EXPECT(LockedBytesToRead(10, 0) == LockedBytesToRead(10, 4096));
   NILKEY_EXPECT(LockedBytesToChange(10, 0) == LockedBytesToChange(10, 4096));
-}
-
-NILKEY_TEST(the_parent_directory_of_a_path) {
-  NILKEY_EXPECT(ParentDirectory("/a/b/v.vault") == "/a/b");
-  NILKEY_EXPECT(ParentDirectory("a/v.vault") == "a");
-  NILKEY_EXPECT(ParentDirectory("v.vault") == ".");
-  NILKEY_EXPECT(ParentDirectory("/v.vault") == "/");
 }
 
 NILKEY_TEST_MAIN()

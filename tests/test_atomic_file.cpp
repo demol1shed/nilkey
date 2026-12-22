@@ -23,6 +23,7 @@
 
 using nilkey::ErrorCode;
 using nilkey::MemlockPolicy;
+using nilkey::ParentDirectory;
 using nilkey::ReadVaultFile;
 using nilkey::ScopedReadGuard;
 using nilkey::Status;
@@ -58,6 +59,13 @@ class ScopedUmask {
 };
 
 }  // namespace
+
+NILKEY_TEST(the_parent_directory_of_a_path) {
+  NILKEY_EXPECT(ParentDirectory("/a/b/v.vault") == "/a/b");
+  NILKEY_EXPECT(ParentDirectory("a/v.vault") == "a");
+  NILKEY_EXPECT(ParentDirectory("v.vault") == ".");
+  NILKEY_EXPECT(ParentDirectory("/v.vault") == "/");
+}
 
 NILKEY_TEST(write_creates_file_with_exact_mode_0600) {
   TempDir dir;

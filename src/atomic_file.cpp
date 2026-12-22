@@ -34,14 +34,6 @@ std::string MakeTempPath(const char* path) {
   return tmp;
 }
 
-// Directory part of `path`, used for the final directory fsync.
-std::string DirectoryOf(const std::string& path) {
-  const std::size_t slash = path.rfind('/');
-  if (slash == std::string::npos) return ".";
-  if (slash == 0) return "/";
-  return path.substr(0, slash);
-}
-
 Status FsyncFd(int fd) {
   while (fsync(fd) != 0) {
     if (errno != EINTR) return make_error(ErrorCode::kIoError);
@@ -71,6 +63,13 @@ Status SyncDirectory(const std::string& dir) {
 }
 
 }  // namespace
+
+std::string ParentDirectory(const std::string& path) {
+  const std::size_t slash = path.rfind('/');
+  if (slash == std::string::npos) return ".";
+  if (slash == 0) return "/";
+  return path.substr(0, slash);
+}
 
 Status WriteFileAtomic(const char* path, std::span<const std::byte> data) {
   if (path == nullptr || path[0] == '\0') return make_error(ErrorCode::kInvalidArgument);
@@ -109,7 +108,7 @@ Status WriteFileAtomic(const char* path, std::span<const std::byte> data) {
   }
 
   // From here on the new file is in place; see the header for the failure case.
-  return SyncDirectory(DirectoryOf(path));
+  return SyncDirectory(ParentDirectory(path));
 }
 
 Result<std::vector<std::byte>> ReadVaultFile(const char* path) {
