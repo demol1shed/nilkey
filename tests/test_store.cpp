@@ -18,6 +18,7 @@
 
 #include "nilkey/atomic_file.hpp"
 #include "nilkey/store.hpp"
+#include "fake_fsync.hpp"
 #include "temp_dir.hpp"
 #include "test_framework.hpp"
 
@@ -33,7 +34,9 @@ using nilkey::VaultKey;
 using nilkey::VaultLock;
 using nilkey::test::ModeOf;
 using nilkey::test::Slurp;
+using nilkey::test::ScopedFsync;
 using nilkey::test::TempDir;
+using nilkey::test::WasSynced;
 
 namespace {
 
@@ -195,6 +198,33 @@ NILKEY_TEST(creates_missing_parent_directories_with_mode_0700) {
   NILKEY_EXPECT(ModeOf(dir.Path("a/b/c")) == 0700);
   // Running it again changes nothing.
   NILKEY_EXPECT(nilkey::EnsureParentDirectory(path).ok());
+}
+
+NILKEY_TEST(syncs_the_parent_of_every_directory_it_creates) {
+  TempDir dir;
+  NILKEY_EXPECT(dir.ok());
+  const std::string path = dir.Path("a/b/c/v.vault");
+  {
+    const ScopedFsync fsyncs(false);
+    NILKEY_EXPECT(nilkey::EnsureParentDirectory(path).ok());
+    NILKEY_EXPECT(WasSynced(dir.dir()));
+    NILKEY_EXPECT(WasSynced(dir.Path("a")));
+    NILKEY_EXPECT(WasSynced(dir.Path("a/b")));
+  }
+  // Nothing is created the second time, so nothing needs a sync.
+  const ScopedFsync fsyncs(false);
+  NILKEY_EXPECT(nilkey::EnsureParentDirectory(path).ok());
+  NILKEY_EXPECT(nilkey::test::synced_directories.empty());
+}
+
+NILKEY_TEST(removes_a_new_directory_whose_parent_cannot_be_synced) {
+  TempDir dir;
+  NILKEY_EXPECT(dir.ok());
+  const ScopedFsync fsyncs(true);
+  const auto s = nilkey::EnsureParentDirectory(dir.Path("a/b/v.vault"));
+  NILKEY_EXPECT(!s.ok());
+  NILKEY_EXPECT(s.error().code == ErrorCode::kIoError);
+  NILKEY_EXPECT(dir.EntryCount() == 0);
 }
 
 NILKEY_TEST(leaves_an_existing_directory_alone) {

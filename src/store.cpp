@@ -47,8 +47,18 @@ Status EnsureParentDirectory(const std::string& vault_path) {
   for (std::size_t end = 1; end <= dir.size(); ++end) {
     if (end != dir.size() && dir[end] != '/') continue;
     const std::string prefix = dir.substr(0, end);
-    if (mkdir(prefix.c_str(), 0700) != 0 && errno != EEXIST) {
+    if (mkdir(prefix.c_str(), 0700) != 0) {
+      if (errno == EEXIST) continue;
       return make_error(ErrorCode::kIoError);
+    }
+    // Without this a power failure could drop the new directory and the vault in
+    // it. On failure the directory is removed again: a retry would find it there
+    // and skip the sync.
+    if (const Status synced = SyncDirectory(ParentDirectory(prefix)); !synced.ok()) {
+      if (rmdir(prefix.c_str()) != 0) {
+        // Nothing more to do: the sync error is reported either way.
+      }
+      return synced;
     }
   }
   struct stat st;
