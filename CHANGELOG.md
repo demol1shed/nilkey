@@ -9,6 +9,12 @@ independent of the version of the program.
 
 ## [Unreleased]
 
+### Fixed
+
+- A vault in a directory that can be written but not read is no longer changed
+  by a save that then reports a failure: the save is refused before anything is
+  written.
+
 ## [0.2.3] - 2026-12-08
 
 ### Added

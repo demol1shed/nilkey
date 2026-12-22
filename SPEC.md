@@ -245,12 +245,13 @@ Because `sodium_malloc()` can silently return unlocked memory when locking fails
 The vault file is always kept with `0600` permissions (read/write for the owner only).
 
 ### Atomic Write Flow
-1. A unique temporary file is created in the **same directory** as the target `.vault` file (`O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW`, mode `0600`).
-2. The whole header and the encrypted payload are written to the file (partial writes and `EINTR` are handled).
-3. `fsync(temp_fd)` verifies that the data has reached durable storage, and the return value of `close(temp_fd)` is checked.
-4. `rename(temp_path, vault_path)` replaces the old file with the new one atomically.
-5. The parent directory is opened (`O_RDONLY | O_DIRECTORY`), `fsync(dir_fd)` is called, and it is closed.
-6. If any error occurs before `rename`, the temporary file is deleted with `unlink` and the existing vault file is never touched.
+1. The parent directory is opened (`O_RDONLY | O_DIRECTORY`). If it cannot be opened, the save stops here: the directory could not be synced in step 6.
+2. A unique temporary file is created in the **same directory** as the target `.vault` file (`O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW`, mode `0600`).
+3. The whole header and the encrypted payload are written to the file (partial writes and `EINTR` are handled).
+4. `fsync(temp_fd)` verifies that the data has reached durable storage, and the return value of `close(temp_fd)` is checked.
+5. `rename(temp_path, vault_path)` replaces the old file with the new one atomically.
+6. `fsync(dir_fd)` is called on the directory opened in step 1, and it is closed.
+7. If any error occurs before `rename`, the temporary file is deleted with `unlink` and the existing vault file is never touched.
 
 **Phase 2 decisions:**
 * **Symlink:** If the vault path is a symlink, writing and reading are rejected with `kSymlinkRejected` (with `lstat` before writing, with `O_NOFOLLOW` when reading). The symlink is not followed and is not resolved with `realpath`.

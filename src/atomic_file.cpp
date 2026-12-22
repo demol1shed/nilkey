@@ -53,34 +53,9 @@ void DiscardTemp(int fd, const std::string& tmp) {
   }
 }
 
-Status SyncDirectory(const std::string& dir) {
-  const int dir_fd = open(dir.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
-  if (dir_fd < 0) return make_error(ErrorCode::kIoError);
-  const Status synced = FsyncFd(dir_fd);
-  // The descriptor is released either way; Linux must not retry close().
-  if (close(dir_fd) != 0) return make_error(ErrorCode::kIoError);
-  return synced;
-}
-
-}  // namespace
-
-std::string ParentDirectory(const std::string& path) {
-  const std::size_t slash = path.rfind('/');
-  if (slash == std::string::npos) return ".";
-  if (slash == 0) return "/";
-  return path.substr(0, slash);
-}
-
-Status WriteFileAtomic(const char* path, std::span<const std::byte> data) {
-  if (path == nullptr || path[0] == '\0') return make_error(ErrorCode::kInvalidArgument);
-
-  struct stat st;
-  if (lstat(path, &st) == 0) {
-    if (S_ISLNK(st.st_mode)) return make_error(ErrorCode::kSymlinkRejected);
-  } else if (errno != ENOENT) {
-    return make_error(ErrorCode::kIoError);  // A new vault (ENOENT) is fine.
-  }
-
+// Writes `data` to a temp file next to `path`, syncs it and renames it over
+// `path`. On failure the temp file is removed and `path` is untouched.
+Status ReplaceFile(const char* path, std::span<const std::byte> data) {
   std::string tmp;
   int fd = -1;
   for (int attempt = 0; attempt < kMaxTempAttempts && fd < 0; ++attempt) {
@@ -106,9 +81,41 @@ Status WriteFileAtomic(const char* path, std::span<const std::byte> data) {
     DiscardTemp(-1, tmp);
     return make_error(ErrorCode::kIoError);
   }
+  return Ok();
+}
 
-  // From here on the new file is in place; see the header for the failure case.
-  return SyncDirectory(ParentDirectory(path));
+}  // namespace
+
+std::string ParentDirectory(const std::string& path) {
+  const std::size_t slash = path.rfind('/');
+  if (slash == std::string::npos) return ".";
+  if (slash == 0) return "/";
+  return path.substr(0, slash);
+}
+
+Status WriteFileAtomic(const char* path, std::span<const std::byte> data) {
+  if (path == nullptr || path[0] == '\0') return make_error(ErrorCode::kInvalidArgument);
+
+  struct stat st;
+  if (lstat(path, &st) == 0) {
+    if (S_ISLNK(st.st_mode)) return make_error(ErrorCode::kSymlinkRejected);
+  } else if (errno != ENOENT) {
+    return make_error(ErrorCode::kIoError);  // A new vault (ENOENT) is fine.
+  }
+
+  // Opened before anything is written: a directory that cannot be opened cannot
+  // be synced either, and must fail while the vault is still untouched.
+  const int dir_fd = open(ParentDirectory(path).c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+  if (dir_fd < 0) return make_error(ErrorCode::kIoError);
+
+  const Status replaced = ReplaceFile(path, data);
+  // Once replaced, the new file is in place; see the header for the failure case.
+  const Status synced = replaced.ok() ? FsyncFd(dir_fd) : Ok();
+  // The descriptor is released either way; Linux must not retry close().
+  const bool closed = close(dir_fd) == 0;
+  if (!replaced.ok()) return replaced;
+  if (!synced.ok() || !closed) return make_error(ErrorCode::kIoError);
+  return Ok();
 }
 
 Result<std::vector<std::byte>> ReadVaultFile(const char* path) {
