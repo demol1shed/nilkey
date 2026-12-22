@@ -77,11 +77,4 @@ std::uint64_t LockedBytesToChange(std::uint32_t payload_len, std::uint64_t page_
          std::max(kChangeAllowance, kChangeAllowancePages * page_size);
 }
 
-std::string ParentDirectory(const std::string& path) {
-  const std::size_t slash = path.rfind('/');
-  if (slash == std::string::npos) return ".";
-  if (slash == 0) return "/";
-  return path.substr(0, slash);
-}
-
 }  // namespace nilkey
