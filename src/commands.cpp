@@ -1,5 +1,6 @@
 #include "nilkey/commands.hpp"
 
+#include <signal.h>
 #include <sodium.h>
 #include <sys/prctl.h>
 #include <sys/resource.h>
@@ -659,6 +660,31 @@ void WipeDigest(std::optional<ClipboardFingerprint>& fingerprint) {
   }
 }
 
+// Holds back, while alive, the signals that would end or stop nilkey between
+// putting a value on the clipboard and having a cleaner for it. One that arrived
+// meanwhile takes effect when the object is destroyed.
+class SignalsBlocked {
+ public:
+  SignalsBlocked() {
+    sigset_t held;
+    sigemptyset(&held);
+    for (const int signo : {SIGINT, SIGTERM, SIGHUP, SIGQUIT, SIGTSTP}) sigaddset(&held, signo);
+    active_ = pthread_sigmask(SIG_BLOCK, &held, &previous_) == 0;
+  }
+  SignalsBlocked(const SignalsBlocked&) = delete;
+  SignalsBlocked& operator=(const SignalsBlocked&) = delete;
+  ~SignalsBlocked() {
+    if (active_ && pthread_sigmask(SIG_SETMASK, &previous_, nullptr) != 0) {
+      // Nothing more to do in a destructor.
+    }
+  }
+  bool ok() const { return active_; }
+
+ private:
+  sigset_t previous_ = {};
+  bool active_ = false;
+};
+
 // Enough to cover the frames a vault read and a copy used (see RunGet).
 constexpr std::size_t kStackToScrub = 16 * 1024;
 
@@ -718,6 +744,9 @@ int RunGet(const ParsedArgs& request, const Io& io) {
   // The master password, the vault, its key and the value all live only inside
   // this call, so none of them is alive when the cleaner process is forked.
   std::optional<ClipboardFingerprint> copied;
+  // Set just before the copy, not earlier: Ctrl-C has to work at the prompt and
+  // during the key derivation. It outlives the call, up to a running cleaner.
+  std::optional<SignalsBlocked> window;
   const Status shown = [&]() -> Status {
     Result<SecureBuffer> master = ReadSecret("Master password: ", policy);
     if (!master.ok()) return master.error();
@@ -739,6 +768,8 @@ int RunGet(const ParsedArgs& request, const Io& io) {
     }
     // Straight from the vault's buffer: no further copy of the value is made.
     if (value.empty()) return make_error(ErrorCode::kFieldEmpty);
+    window.emplace();
+    if (!window->ok()) return make_error(ErrorCode::kInternal);
     Result<ClipboardFingerprint> made = FingerprintOf(value);
     if (!made.ok()) return made.error();
     copied = made.value();
@@ -750,6 +781,7 @@ int RunGet(const ParsedArgs& request, const Io& io) {
   }();
   if (!shown.ok()) {
     WipeDigest(copied);
+    window.reset();
     return ReportError(shown.error(), io.err);
   }
   if (print) return kExitOk;
@@ -764,8 +796,11 @@ int RunGet(const ParsedArgs& request, const Io& io) {
     if (const Status cleared = ClearClipboard(*tool); !cleared.ok()) {
       std::fputs("nilkey: the clipboard may still hold the value; clear it yourself\n", io.err);
     }
-    return ReportError(started.error(), io.err);
   }
+  // The cleaner runs, or the clipboard was dealt with: a signal may end nilkey
+  // now. Before the messages, so that a stuck terminal can be interrupted.
+  window.reset();
+  if (!started.ok()) return ReportError(started.error(), io.err);
 
   std::fprintf(io.err, "Copied the %.*s of \"", static_cast<int>(field.size()), field.data());
   if (const Status s = WritePrintable(io.err, AsBytes(request.positionals[0])); !s.ok()) {

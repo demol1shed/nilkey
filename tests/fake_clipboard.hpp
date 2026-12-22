@@ -6,7 +6,8 @@
 // "-in" stores stdin there, "-out" prints it. The arguments of every call are
 // appended to $FAKE_LOG, followed by a line "SigBlk <mask>" with the signals that
 // were blocked when it started. $FAKE_FAIL makes the tool fail, $FAKE_NOREAD makes it
-// quit without reading its input, $FAKE_HANG makes it hang.
+// quit without reading its input, $FAKE_HANG makes it hang, and
+// $FAKE_SLOW makes "-in" take that many seconds more once the text is stored.
 
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -28,7 +29,8 @@ inline constexpr const char* kFakeXclip =
     "[ -n \"$FAKE_NOREAD\" ] && exit 0\n"
     "[ -n \"$FAKE_HANG\" ] && exec sleep 60\n"
     "case \"$*\" in\n"
-    "  *-in*) cat > \"$FAKE_CLIP\" ;;\n"
+    "  *-in*) cat > \"$FAKE_CLIP\"\n"
+    "    if [ -n \"$FAKE_SLOW\" ]; then sleep \"$FAKE_SLOW\"; fi ;;\n"
     "  *-out*) cat \"$FAKE_CLIP\" ;;\n"
     "esac\n";
 

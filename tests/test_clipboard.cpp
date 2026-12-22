@@ -85,7 +85,7 @@ class FakeDesktop {
   FakeDesktop() {
     ok_ = nilkey::test::InstallFakeXclip(dir_) && setenv("FAKE_CLIP", Clip().c_str(), 1) == 0 &&
           setenv("FAKE_LOG", Log().c_str(), 1) == 0;
-    for (const char* name : {"FAKE_FAIL", "FAKE_NOREAD", "FAKE_HANG"}) {
+    for (const char* name : {"FAKE_FAIL", "FAKE_NOREAD", "FAKE_HANG", "FAKE_SLOW"}) {
       if (unsetenv(name) != 0) ok_ = false;
     }
     const auto tool = DetectClipboardTool({dir_.dir().c_str(), nullptr, ":0"});
@@ -93,7 +93,8 @@ class FakeDesktop {
     else ok_ = false;
   }
   ~FakeDesktop() {
-    for (const char* name : {"FAKE_CLIP", "FAKE_LOG", "FAKE_FAIL", "FAKE_NOREAD", "FAKE_HANG"}) {
+    for (const char* name :
+         {"FAKE_CLIP", "FAKE_LOG", "FAKE_FAIL", "FAKE_NOREAD", "FAKE_HANG", "FAKE_SLOW"}) {
       if (unsetenv(name) != 0) {
         // Test cleanup only.
       }
