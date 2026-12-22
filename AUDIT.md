@@ -44,7 +44,7 @@ the line counts are from `wc -l` on this revision.
 
 | File | Lines | What it does |
 | :--- | ---: | :--- |
-| `src/commands.cpp` | 1080 | Every subcommand: order of prompts, lock and save |
+| `src/commands.cpp` | 1086 | Every subcommand: order of prompts, lock and save |
 | `src/terminal.cpp` | 309 | Echo-off password reading from `/dev/tty` |
 | `src/fd_io.cpp` | 50 | Whole reads and writes on a file descriptor |
 | `src/cli.cpp` | 153 | Dispatch and exit codes |

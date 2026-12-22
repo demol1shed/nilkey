@@ -685,6 +685,13 @@ class SignalsBlocked {
   bool active_ = false;
 };
 
+// For a value that may be on the clipboard with no cleaner to take it away.
+void ClearOrWarn(const ClipboardTool& tool, std::FILE* err) {
+  if (const Status cleared = ClearClipboard(tool); !cleared.ok()) {
+    std::fputs("nilkey: the clipboard may still hold the value; clear it yourself\n", err);
+  }
+}
+
 // Enough to cover the frames a vault read and a copy used (see RunGet).
 constexpr std::size_t kStackToScrub = 16 * 1024;
 
@@ -780,6 +787,9 @@ int RunGet(const ParsedArgs& request, const Io& io) {
     return CopyToClipboard(*tool, value);
   }();
   if (!shown.ok()) {
+    // Set means the copy was tried. The tool may have taken the value before it
+    // failed: a real Ctrl-C reaches it too.
+    if (copied.has_value()) ClearOrWarn(*tool, io.err);
     WipeDigest(copied);
     window.reset();
     return ReportError(shown.error(), io.err);
@@ -791,12 +801,8 @@ int RunGet(const ParsedArgs& request, const Io& io) {
   sodium_stackzero(kStackToScrub);
   const Status started = StartCleaner(*tool, *copied, seconds.value(), policy);
   WipeDigest(copied);  // The cleaner has its own copy by now, or there is none.
-  if (!started.ok()) {
-    // Without a cleaner the value must not stay on the clipboard.
-    if (const Status cleared = ClearClipboard(*tool); !cleared.ok()) {
-      std::fputs("nilkey: the clipboard may still hold the value; clear it yourself\n", io.err);
-    }
-  }
+  // Without a cleaner the value must not stay on the clipboard.
+  if (!started.ok()) ClearOrWarn(*tool, io.err);
   // The cleaner runs, or the clipboard was dealt with: a signal may end nilkey
   // now. Before the messages, so that a stuck terminal can be interrupted.
   window.reset();
