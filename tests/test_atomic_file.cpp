@@ -18,6 +18,7 @@
 #include "nilkey/atomic_file.hpp"
 #include "nilkey/crypto.hpp"
 #include "nilkey/vault_format.hpp"
+#include "fake_fsync.hpp"
 #include "temp_dir.hpp"
 #include "test_framework.hpp"
 
@@ -29,8 +30,10 @@ using nilkey::ScopedReadGuard;
 using nilkey::Status;
 using nilkey::WriteFileAtomic;
 using nilkey::test::ModeOf;
+using nilkey::test::ScopedFsync;
 using nilkey::test::Slurp;
 using nilkey::test::TempDir;
+using nilkey::test::WasSynced;
 
 namespace {
 
@@ -208,6 +211,30 @@ NILKEY_TEST(write_in_an_unreadable_directory_fails_and_keeps_the_target) {
   std::vector<std::byte> now;
   NILKEY_EXPECT(Slurp(path, now));
   NILKEY_EXPECT_SECRET_EQ(now, old_data);
+  NILKEY_EXPECT(dir.EntryCount() == 1);
+}
+
+NILKEY_TEST(write_syncs_the_directory) {
+  TempDir dir;
+  NILKEY_EXPECT(dir.ok());
+  const ScopedFsync fsyncs(false);
+  NILKEY_EXPECT(WriteFileAtomic(dir.Path("vault.bin").c_str(), Bytes(32, 9)).ok());
+  NILKEY_EXPECT(WasSynced(dir.dir()));
+}
+
+NILKEY_TEST(failed_directory_sync_says_the_file_was_saved) {
+  TempDir dir;
+  NILKEY_EXPECT(dir.ok());
+  const std::string path = dir.Path("vault.bin");
+  const auto new_data = Bytes(32, 9);
+  NILKEY_EXPECT(CreateWithMode(path, Bytes(16, 1), 0600));
+  const ScopedFsync fsyncs(true);
+  const auto result = WriteFileAtomic(path.c_str(), new_data);
+  NILKEY_EXPECT(!result.ok());
+  NILKEY_EXPECT(result.error().code == ErrorCode::kSavedNotDurable);
+  std::vector<std::byte> now;
+  NILKEY_EXPECT(Slurp(path, now));
+  NILKEY_EXPECT_SECRET_EQ(now, new_data);
   NILKEY_EXPECT(dir.EntryCount() == 1);
 }
 

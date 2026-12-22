@@ -177,7 +177,8 @@ NILKEY_TEST(an_abort_exits_130_and_says_so_once) {
 
 NILKEY_TEST(any_other_error_exits_1_with_its_static_message) {
   for (const ErrorCode code : {ErrorCode::kIoError, ErrorCode::kAuthenticationFailed,
-                               ErrorCode::kVaultNotFound, ErrorCode::kMemoryLockFailed}) {
+                               ErrorCode::kVaultNotFound, ErrorCode::kMemoryLockFailed,
+                               ErrorCode::kSavedNotDurable}) {
     const Reported r = ReportCaptured(code);
     NILKEY_EXPECT(r.status == nilkey::kExitError);
     NILKEY_EXPECT(r.err == std::string("nilkey: ") + nilkey::describe(code) + "\n");

@@ -36,6 +36,7 @@ enum class ErrorCode : std::uint8_t {
   kNoClipboardTool,
   kClipboardFailed,
   kFieldEmpty,
+  kSavedNotDurable,
 };
 
 // Carries a code and a static description. It never holds passwords, keys or
@@ -107,6 +108,8 @@ constexpr const char* describe(ErrorCode code) {
       return "the clipboard tool failed";
     case ErrorCode::kFieldEmpty:
       return "the field is empty";
+    case ErrorCode::kSavedNotDurable:
+      return "the change was saved, but it may be lost after a power failure (directory sync failed)";
   }
   return "unknown error";
 }
