@@ -85,7 +85,7 @@ class FakeDesktop {
   FakeDesktop() {
     ok_ = nilkey::test::InstallFakeXclip(dir_) && setenv("FAKE_CLIP", Clip().c_str(), 1) == 0 &&
           setenv("FAKE_LOG", Log().c_str(), 1) == 0;
-    for (const char* name : {"FAKE_FAIL", "FAKE_NOREAD", "FAKE_HANG"}) {
+    for (const char* name : {"FAKE_FAIL", "FAKE_NOREAD", "FAKE_HANG", "FAKE_SLOW"}) {
       if (unsetenv(name) != 0) ok_ = false;
     }
     const auto tool = DetectClipboardTool({dir_.dir().c_str(), nullptr, ":0"});
@@ -93,7 +93,8 @@ class FakeDesktop {
     else ok_ = false;
   }
   ~FakeDesktop() {
-    for (const char* name : {"FAKE_CLIP", "FAKE_LOG", "FAKE_FAIL", "FAKE_NOREAD", "FAKE_HANG"}) {
+    for (const char* name :
+         {"FAKE_CLIP", "FAKE_LOG", "FAKE_FAIL", "FAKE_NOREAD", "FAKE_HANG", "FAKE_SLOW"}) {
       if (unsetenv(name) != 0) {
         // Test cleanup only.
       }
@@ -270,6 +271,23 @@ NILKEY_TEST(a_failing_or_missing_tool_is_reported) {
   missing.copy_path = "/nonexistent/xclip";
   const auto absent = nilkey::CopyToClipboard(missing, ToBytes("new"));
   NILKEY_EXPECT(!absent.ok() && absent.error().code == ErrorCode::kClipboardFailed);
+}
+
+// `get` blocks signals while it runs a tool; one that inherited that would not
+// react to SIGTERM.
+NILKEY_TEST(a_tool_starts_with_no_signal_blocked) {
+  const FakeDesktop desktop;
+  NILKEY_EXPECT(desktop.ok());
+
+  sigset_t blocked;
+  sigset_t before;
+  NILKEY_EXPECT(sigemptyset(&blocked) == 0 && sigaddset(&blocked, SIGTERM) == 0);
+  NILKEY_EXPECT(sigprocmask(SIG_BLOCK, &blocked, &before) == 0);
+  const bool copied = nilkey::CopyToClipboard(desktop.tool(), ToBytes("x")).ok();
+  NILKEY_EXPECT(sigprocmask(SIG_SETMASK, &before, nullptr) == 0);
+
+  NILKEY_EXPECT(copied);
+  NILKEY_EXPECT(ReadText(desktop.Log()).find("SigBlk 0000000000000000\n") != std::string::npos);
 }
 
 // A tool that quits without reading makes write() fail with EPIPE; the default

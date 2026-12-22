@@ -37,7 +37,8 @@ namespace {
 class Desktop {
  public:
   Desktop() : ok_(nilkey::test::InstallFakeXclip(dir_)) {
-    env_.unset = {"WAYLAND_DISPLAY", "FAKE_FAIL", "FAKE_NOREAD", "FAKE_HANG"};
+    env_.unset = {"WAYLAND_DISPLAY", "FAKE_FAIL", "FAKE_NOREAD", "FAKE_HANG",
+                  "FAKE_SLOW"};
     env_.set = {{"PATH", dir_.dir() + ":/usr/bin:/bin"},
                 {"DISPLAY", ":fake"},
                 {"FAKE_CLIP", Clip()},
@@ -65,6 +66,16 @@ bool BecomesEmpty(const Desktop& desktop, int limit_ms) {
     usleep(50 * 1000);
   }
   return desktop.ClipText().empty();
+}
+
+// Polls until the fake clipboard holds `text`, for at most `limit_ms`.
+bool BecomesText(const Desktop& desktop, std::string_view text, int limit_ms) {
+  const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(limit_ms);
+  while (std::chrono::steady_clock::now() < end) {
+    if (desktop.ClipText() == text) return true;
+    usleep(10 * 1000);
+  }
+  return false;
 }
 
 // The processes whose command line contains `needle`, other than this one. The
@@ -414,6 +425,54 @@ NILKEY_TEST(get_can_be_aborted_at_the_master_password) {
   NILKEY_EXPECT(desktop.LogText().empty());
 }
 
+// The value is on the clipboard and the tool is still busy, so there is no
+// cleaner yet. A signal that ended nilkey here would leave the value for good.
+NILKEY_TEST(a_signal_during_the_copy_does_not_leave_the_value_on_the_clipboard) {
+  TempDir dir;
+  Desktop desktop;
+  NILKEY_EXPECT(dir.ok() && desktop.ok());
+  const std::string vault = dir.Path("v.vault");
+  const std::string master = "master pass g14";
+  NILKEY_EXPECT(Seed(dir, vault, master));
+  CliEnv slow = desktop.env();
+  slow.set.emplace_back("FAKE_SLOW", "2");
+
+  for (const int signo : {SIGINT, SIGTERM, SIGHUP, SIGQUIT}) {
+    // A background job starts with some of these ignored, and the child would
+    // inherit that.
+    NILKEY_EXPECT(signal(signo, SIG_DFL) != SIG_ERR);
+    PtyChild child = StartCli(dir, vault, {"get", "alpha", "--timeout", "1"}, nullptr, &slow);
+    NILKEY_EXPECT(Reply(child, {{kMasterPrompt, master}}));
+    NILKEY_EXPECT(BecomesText(desktop, "pw-alpha", kWaitMs));
+    child.Kill(signo);  // Only nilkey, not the tool.
+    NILKEY_EXPECT(child.Wait(kWaitMs) == -signo);  // Held back, not lost.
+    NILKEY_EXPECT(BecomesEmpty(desktop, 20000));
+  }
+}
+
+// Ctrl-C at the terminal reaches the tool too. It dies after it has taken the
+// value, so the copy counts as failed and nilkey has to clear up itself, before
+// it ends.
+NILKEY_TEST(ctrl_c_during_the_copy_clears_the_clipboard) {
+  TempDir dir;
+  Desktop desktop;
+  NILKEY_EXPECT(dir.ok() && desktop.ok());
+  const std::string vault = dir.Path("v.vault");
+  const std::string master = "master pass g15";
+  NILKEY_EXPECT(Seed(dir, vault, master));
+  CliEnv slow = desktop.env();
+  slow.set.emplace_back("FAKE_SLOW", "2");
+
+  NILKEY_EXPECT(signal(SIGINT, SIG_DFL) != SIG_ERR);  // See the test above.
+  PtyChild child = StartCli(dir, vault, {"get", "alpha"}, nullptr, &slow);
+  NILKEY_EXPECT(Reply(child, {{kMasterPrompt, master}}));
+  NILKEY_EXPECT(BecomesText(desktop, "pw-alpha", kWaitMs));
+  child.Send("\x03");
+  NILKEY_EXPECT(child.Wait(kWaitMs) == -SIGINT);
+  NILKEY_EXPECT(desktop.ClipText().empty());  // At once, not by a cleaner later.
+  NILKEY_EXPECT(!Has(child.output(), "may still hold the value"));
+}
+
 // get only reads, so it must not queue up behind a writer.
 NILKEY_TEST(get_does_not_wait_for_the_vault_lock) {
   TempDir dir;
@@ -435,7 +494,7 @@ NILKEY_TEST(get_does_not_wait_for_the_vault_lock) {
 }
 
 // A tool that fails must not be reported as success, and the value must not be
-// left behind: nothing was copied, nothing is started.
+// left behind. Clearing fails with this tool as well, and the user is told.
 NILKEY_TEST(a_failing_clipboard_tool_is_an_error) {
   TempDir dir;
   Desktop desktop;
@@ -450,6 +509,7 @@ NILKEY_TEST(a_failing_clipboard_tool_is_an_error) {
                          &failing);
   NILKEY_EXPECT(run.status == 1);
   NILKEY_EXPECT(Has(run.terminal, "the clipboard tool failed"));
+  NILKEY_EXPECT(Has(run.terminal, "the clipboard may still hold the value"));
   NILKEY_EXPECT(!Has(run.terminal, "Copied"));
   NILKEY_EXPECT(!Has(run.terminal, "pw-alpha"));
   NILKEY_EXPECT(desktop.ClipText().empty());

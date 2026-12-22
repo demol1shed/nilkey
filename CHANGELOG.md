@@ -19,6 +19,11 @@ independent of the version of the program.
   `passwd` looked failed although the new password was already in effect.
 - `init` syncs the parents of the directories it creates, so that a power failure
   right after it cannot drop a new directory together with the vault.
+- A signal (Ctrl-C, `SIGTERM`, a closed terminal) that reaches `get` while it
+  copies no longer leaves the value on the clipboard for good: it takes effect
+  only once the process that clears the clipboard is running.
+- `get` clears the clipboard when the clipboard tool fails, because the tool may
+  have taken the value before it failed.
 
 ## [0.2.3] - 2026-12-08
 

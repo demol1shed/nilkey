@@ -4,8 +4,10 @@
 // A stand-in for xclip, so that clipboard code is tested without a display and
 // without touching the real clipboard. The "clipboard" is the file $FAKE_CLIP:
 // "-in" stores stdin there, "-out" prints it. The arguments of every call are
-// appended to $FAKE_LOG. $FAKE_FAIL makes the tool fail, $FAKE_NOREAD makes it
-// quit without reading its input, $FAKE_HANG makes it hang.
+// appended to $FAKE_LOG, followed by a line "SigBlk <mask>" with the signals that
+// were blocked when it started. $FAKE_FAIL makes the tool fail, $FAKE_NOREAD makes it
+// quit without reading its input, $FAKE_HANG makes it hang, and
+// $FAKE_SLOW makes "-in" take that many seconds more once the text is stored.
 
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -20,11 +22,15 @@ namespace nilkey::test {
 inline constexpr const char* kFakeXclip =
     "#!/bin/sh\n"
     "echo \"$*\" >> \"$FAKE_LOG\"\n"
+    "while read -r key value; do\n"
+    "  [ \"$key\" = SigBlk: ] && echo \"SigBlk $value\" >> \"$FAKE_LOG\"\n"
+    "done < /proc/$$/status\n"
     "[ -n \"$FAKE_FAIL\" ] && exit 3\n"
     "[ -n \"$FAKE_NOREAD\" ] && exit 0\n"
     "[ -n \"$FAKE_HANG\" ] && exec sleep 60\n"
     "case \"$*\" in\n"
-    "  *-in*) cat > \"$FAKE_CLIP\" ;;\n"
+    "  *-in*) cat > \"$FAKE_CLIP\"\n"
+    "    if [ -n \"$FAKE_SLOW\" ]; then sleep \"$FAKE_SLOW\"; fi ;;\n"
     "  *-out*) cat \"$FAKE_CLIP\" ;;\n"
     "esac\n";
 

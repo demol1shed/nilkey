@@ -44,7 +44,7 @@ the line counts are from `wc -l` on this revision.
 
 | File | Lines | What it does |
 | :--- | ---: | :--- |
-| `src/commands.cpp` | 1045 | Every subcommand: order of prompts, lock and save |
+| `src/commands.cpp` | 1086 | Every subcommand: order of prompts, lock and save |
 | `src/terminal.cpp` | 309 | Echo-off password reading from `/dev/tty` |
 | `src/fd_io.cpp` | 50 | Whole reads and writes on a file descriptor |
 | `src/cli.cpp` | 153 | Dispatch and exit codes |
@@ -54,7 +54,7 @@ the line counts are from `wc -l` on this revision.
 
 | File | Lines | What it does |
 | :--- | ---: | :--- |
-| `src/clipboard.cpp` | 496 | Clipboard tools and the cleaner process |
+| `src/clipboard.cpp` | 513 | Clipboard tools and the cleaner process |
 | `src/passgen.cpp` | 95 | Password generation |
 | `src/display.cpp` | 317 | Printable output and column widths |
 | `src/doctor.cpp` | 80 | The `doctor` report |
