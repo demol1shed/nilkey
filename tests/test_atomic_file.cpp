@@ -193,6 +193,24 @@ NILKEY_TEST(write_fails_in_missing_directory) {
   NILKEY_EXPECT(dir.EntryCount() == 0);
 }
 
+NILKEY_TEST(write_in_an_unreadable_directory_fails_and_keeps_the_target) {
+  if (geteuid() == 0) return;  // Root ignores the directory mode.
+  TempDir dir;
+  NILKEY_EXPECT(dir.ok());
+  const std::string path = dir.Path("vault.bin");
+  const auto old_data = Bytes(16, 1);
+  NILKEY_EXPECT(CreateWithMode(path, old_data, 0600));
+  NILKEY_EXPECT(chmod(dir.dir().c_str(), 0300) == 0);
+  const auto result = WriteFileAtomic(path.c_str(), Bytes(32, 9));
+  NILKEY_EXPECT(chmod(dir.dir().c_str(), 0700) == 0);
+  NILKEY_EXPECT(!result.ok());
+  NILKEY_EXPECT(result.error().code == ErrorCode::kIoError);
+  std::vector<std::byte> now;
+  NILKEY_EXPECT(Slurp(path, now));
+  NILKEY_EXPECT_SECRET_EQ(now, old_data);
+  NILKEY_EXPECT(dir.EntryCount() == 1);
+}
+
 NILKEY_TEST(failed_rename_removes_temp_file_and_keeps_target) {
   // rename(file, directory) fails, which is the failure after the temp file is
   // fully written: the cleanup path must remove it.

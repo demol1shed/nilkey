@@ -25,9 +25,10 @@ namespace nilkey {
 [[nodiscard]] std::string ParentDirectory(const std::string& path);
 
 // Replaces `path` with `data` atomically and durably, with mode 0600:
-// temp file in the same directory, write, fsync, rename, fsync of the
-// directory. If anything fails before the rename, the temp file is removed
-// and the existing vault is untouched. If only the final directory fsync
+// open the directory, temp file in the same directory, write, fsync, rename,
+// fsync of the directory. If anything fails before the rename, the temp file is
+// removed and the existing vault is untouched; this includes a directory that
+// cannot be opened for reading, because it could not be synced afterwards. If only the final directory fsync
 // fails, kIoError is returned although the new file is already in place.
 [[nodiscard]] Status WriteFileAtomic(const char* path, std::span<const std::byte> data);
 
