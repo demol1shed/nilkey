@@ -272,6 +272,23 @@ NILKEY_TEST(a_failing_or_missing_tool_is_reported) {
   NILKEY_EXPECT(!absent.ok() && absent.error().code == ErrorCode::kClipboardFailed);
 }
 
+// `get` blocks signals while it runs a tool; one that inherited that would not
+// react to SIGTERM.
+NILKEY_TEST(a_tool_starts_with_no_signal_blocked) {
+  const FakeDesktop desktop;
+  NILKEY_EXPECT(desktop.ok());
+
+  sigset_t blocked;
+  sigset_t before;
+  NILKEY_EXPECT(sigemptyset(&blocked) == 0 && sigaddset(&blocked, SIGTERM) == 0);
+  NILKEY_EXPECT(sigprocmask(SIG_BLOCK, &blocked, &before) == 0);
+  const bool copied = nilkey::CopyToClipboard(desktop.tool(), ToBytes("x")).ok();
+  NILKEY_EXPECT(sigprocmask(SIG_SETMASK, &before, nullptr) == 0);
+
+  NILKEY_EXPECT(copied);
+  NILKEY_EXPECT(ReadText(desktop.Log()).find("SigBlk 0000000000000000\n") != std::string::npos);
+}
+
 // A tool that quits without reading makes write() fail with EPIPE; the default
 // SIGPIPE action would kill the whole process. Enough data that the write
 // cannot just sit in the pipe buffer.

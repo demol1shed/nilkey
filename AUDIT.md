@@ -54,7 +54,7 @@ the line counts are from `wc -l` on this revision.
 
 | File | Lines | What it does |
 | :--- | ---: | :--- |
-| `src/clipboard.cpp` | 496 | Clipboard tools and the cleaner process |
+| `src/clipboard.cpp` | 513 | Clipboard tools and the cleaner process |
 | `src/passgen.cpp` | 95 | Password generation |
 | `src/display.cpp` | 317 | Printable output and column widths |
 | `src/doctor.cpp` | 80 | The `doctor` report |

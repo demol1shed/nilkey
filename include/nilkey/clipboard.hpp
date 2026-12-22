@@ -4,7 +4,7 @@
 // Talking to the system clipboard through an external tool (SPEC.md 9.3):
 // wl-copy and wl-paste under Wayland, xclip or xsel under X11. nilkey never
 // links a display library and never runs a shell; a tool is started with
-// posix_spawn() from an absolute path.
+// posix_spawn() from an absolute path, with no signal blocked.
 //
 // Only the CLIPBOARD selection is used, never PRIMARY.
 
@@ -84,7 +84,8 @@ struct ClipboardFingerprint {
 // Starts the cleaner as a detached process that runs RunCleaner() and exits;
 // returns as soon as that process is up, without waiting for it. The process
 // gets a session of its own, so closing the terminal does not reach it, and
-// no standard streams or other descriptors.
+// no standard streams or other descriptors. It ignores the keyboard signals and
+// SIGHUP, and no signal is blocked in it, even if the caller blocks some.
 //
 // Contract for the caller: no SecureBuffer that holds a secret may be alive
 // when this is called, because fork() copies the whole address space (the vault,

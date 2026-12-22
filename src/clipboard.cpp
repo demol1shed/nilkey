@@ -96,7 +96,9 @@ Result<Pipe> MakePipe() {
 // to `out_fd` (or /dev/null); stderr always goes to /dev/null. The pipe ends
 // are close-on-exec, so the tool gets only the one it was given. The tool runs
 // in this process's environment: xclip and wl-copy need DISPLAY, XAUTHORITY,
-// WAYLAND_DISPLAY and XDG_RUNTIME_DIR to find the display.
+// WAYLAND_DISPLAY and XDG_RUNTIME_DIR to find the display. It starts with no
+// signal blocked, whatever this process blocks: xclip stays behind to serve the
+// text, and with an inherited mask it would not react to SIGTERM.
 Result<pid_t> StartTool(const std::string& path, const std::vector<std::string>& args, int in_fd,
                         int out_fd) {
   std::vector<char*> argv;
@@ -106,8 +108,19 @@ Result<pid_t> StartTool(const std::string& path, const std::vector<std::string>&
 
   posix_spawn_file_actions_t actions;
   if (posix_spawn_file_actions_init(&actions) != 0) return make_error(ErrorCode::kClipboardFailed);
+  posix_spawnattr_t attributes;
+  if (posix_spawnattr_init(&attributes) != 0) {
+    if (posix_spawn_file_actions_destroy(&actions) != 0) {
+      // Already failing.
+    }
+    return make_error(ErrorCode::kClipboardFailed);
+  }
 
+  sigset_t none;
+  sigemptyset(&none);
   const bool prepared =
+      posix_spawnattr_setsigmask(&attributes, &none) == 0 &&
+      posix_spawnattr_setflags(&attributes, POSIX_SPAWN_SETSIGMASK) == 0 &&
       (in_fd >= 0 ? posix_spawn_file_actions_adddup2(&actions, in_fd, STDIN_FILENO)
                   : posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null",
                                                      O_RDONLY, 0)) == 0 &&
@@ -118,10 +131,11 @@ Result<pid_t> StartTool(const std::string& path, const std::vector<std::string>&
 
   pid_t pid = -1;
   const int started =
-      prepared ? posix_spawn(&pid, path.c_str(), &actions, nullptr, argv.data(), environ) : -1;
-  const bool destroyed = posix_spawn_file_actions_destroy(&actions) == 0;
-  if (started != 0 || !destroyed) {
-    if (started == 0) {  // Started, but the actions could not be released: do not leave it.
+      prepared ? posix_spawn(&pid, path.c_str(), &actions, &attributes, argv.data(), environ) : -1;
+  const bool attributes_destroyed = posix_spawnattr_destroy(&attributes) == 0;
+  const bool actions_destroyed = posix_spawn_file_actions_destroy(&actions) == 0;
+  if (started != 0 || !attributes_destroyed || !actions_destroyed) {
+    if (started == 0) {  // Started, but something could not be released: do not leave it.
       if (kill(pid, SIGKILL) != 0) {
         // Already gone.
       }
@@ -281,8 +295,7 @@ constexpr int kReadyTimeoutMs = 2000;
 // The detached process. Never returns.
 [[noreturn]] void CleanerProcess(const ClipboardTool& tool,
                                  const ClipboardFingerprint& fingerprint, unsigned seconds,
-                                 MemlockPolicy policy, const sigset_t& inherited_mask,
-                                 int ready_fd) {
+                                 MemlockPolicy policy, int ready_fd) {
   // The terminal's hang-up and keyboard signals must not stop the cleaner. The
   // parent blocked SIGHUP before the fork, so one that arrived in between is
   // still pending and is dropped when it is ignored here.
@@ -293,7 +306,11 @@ constexpr int kReadyTimeoutMs = 2000;
     if (sigaction(signo, &ignore, nullptr) != 0) _exit(1);
   }
   if (setsid() < 0) _exit(1);
-  if (pthread_sigmask(SIG_SETMASK, &inherited_mask, nullptr) != 0) _exit(1);
+  // Nothing stays blocked, whatever the parent had blocked: SIGTERM must end
+  // this process.
+  sigset_t none;
+  sigemptyset(&none);
+  if (pthread_sigmask(SIG_SETMASK, &none, nullptr) != 0) _exit(1);
 
   const int null_fd = open("/dev/null", O_RDWR | O_CLOEXEC);
   if (null_fd < 0) _exit(1);
@@ -465,7 +482,7 @@ Status StartCleaner(const ClipboardTool& tool, const ClipboardFingerprint& finge
 
   const pid_t pid = fork();
   if (pid == 0) {
-    CleanerProcess(tool, fingerprint, seconds, policy, before, ready.value().write_end);
+    CleanerProcess(tool, fingerprint, seconds, policy, ready.value().write_end);
   }
   const bool restored = pthread_sigmask(SIG_SETMASK, &before, nullptr) == 0;
   CloseQuietly(ready.value().write_end);
