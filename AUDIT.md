@@ -35,8 +35,8 @@ the line counts are from `wc -l` on this revision.
 | `src/secure_buffer.cpp` | 143 | `SecureBuffer`: guarded, locked memory with scoped access |
 | `src/tlv.cpp` | 291 | The binary TLV payload: reader, writer, limits, UTF-8 checks |
 | `src/vault.cpp` | 285 | The record model on top of one `SecureBuffer` |
-| `src/store.cpp` | 109 | Loading, saving and the `flock` lock |
-| `src/atomic_file.cpp` | 169 | Temporary file, `fsync`, `rename`, symlink refusal |
+| `src/store.cpp` | 119 | Loading, saving and the `flock` lock |
+| `src/atomic_file.cpp` | 178 | Temporary file, `fsync`, `rename`, symlink refusal |
 | `src/hardening.cpp` | 23 | `PR_SET_DUMPABLE`, `RLIMIT_CORE`, `umask` |
 | `src/main.cpp` | 21 | Start-up order |
 

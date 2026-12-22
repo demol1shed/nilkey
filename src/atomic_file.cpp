@@ -93,6 +93,15 @@ std::string ParentDirectory(const std::string& path) {
   return path.substr(0, slash);
 }
 
+Status SyncDirectory(const std::string& dir) {
+  const int dir_fd = open(dir.c_str(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+  if (dir_fd < 0) return make_error(ErrorCode::kIoError);
+  const Status synced = FsyncFd(dir_fd);
+  // The descriptor is released either way; Linux must not retry close().
+  if (close(dir_fd) != 0) return make_error(ErrorCode::kIoError);
+  return synced;
+}
+
 Status WriteFileAtomic(const char* path, std::span<const std::byte> data) {
   if (path == nullptr || path[0] == '\0') return make_error(ErrorCode::kInvalidArgument);
 

@@ -50,8 +50,9 @@ class [[nodiscard]] VaultLock {
 };
 
 // Creates the directories above `vault_path` that do not exist yet, with mode
-// 0700. Existing directories are left alone. kIoError if a component exists
-// and is not a directory, or cannot be created.
+// 0700, and syncs the parent of each one it creates. Existing directories are
+// left alone. kIoError if a component exists and is not a directory, cannot be
+// created, or its parent cannot be synced (the new directory is then removed).
 [[nodiscard]] Status EnsureParentDirectory(const std::string& vault_path);
 
 // kVaultNotFound if there is no file (or link) at `vault_path`. The check does

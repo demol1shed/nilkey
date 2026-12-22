@@ -24,6 +24,9 @@ namespace nilkey {
 // The directory part of `path`: "." if it has none, "/" for a file in the root.
 [[nodiscard]] std::string ParentDirectory(const std::string& path);
 
+// Makes new entries of the directory `dir` durable (open, fsync, close).
+[[nodiscard]] Status SyncDirectory(const std::string& dir);
+
 // Replaces `path` with `data` atomically and durably, with mode 0600:
 // open the directory, temp file in the same directory, write, fsync, rename,
 // fsync of the directory. If anything fails before the rename, the temp file is

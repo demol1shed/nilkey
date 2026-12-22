@@ -17,6 +17,8 @@ independent of the version of the program.
 - When the vault was replaced but syncing its directory failed, the message now
   says that the change was saved but may be lost after a power failure. Before,
   `passwd` looked failed although the new password was already in effect.
+- `init` syncs the parents of the directories it creates, so that a power failure
+  right after it cannot drop a new directory together with the vault.
 
 ## [0.2.3] - 2026-12-08
 

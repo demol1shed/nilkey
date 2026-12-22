@@ -258,6 +258,7 @@ The vault file is always kept with `0600` permissions (read/write for the owner 
 * **Concurrent writing (known limitation):** The `atomic_file` layer uses no file lock; if two `nilkey` processes read and change the same vault at the same time, the last writer wins. The lock (`flock`) is handled in the upper layer that owns the read-modify-write cycle (Phase 4, CLI). *(Phase 4: the lock was handled in the command layer with `VaultLock` (`flock` on `<vault>.lock`); see §9.4.)*
 * **Reading:** `ReadVaultFile` accepts only regular files and rejects files larger than `66 + 16 MiB + 16 B` without allocating memory; header/size consistency is verified inside `OpenWithPassword`.
 * **Directory `fsync` error:** If the directory `fsync` fails after `rename`, the new file is in place and `kSavedNotDurable` is returned. The message says that the change was saved but may be lost after a power failure; the exit code is 1.
+* **New directories:** `init` creates the missing directories above the vault with mode `0700` and calls `fsync` on the parent of each one it creates. If that fails, the new directory is removed again and `kIoError` is returned; no vault is written.
 
 ---
 
