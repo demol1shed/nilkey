@@ -14,6 +14,9 @@ independent of the version of the program.
 - A vault in a directory that can be written but not read is no longer changed
   by a save that then reports a failure: the save is refused before anything is
   written.
+- When the vault was replaced but syncing its directory failed, the message now
+  says that the change was saved but may be lost after a power failure. Before,
+  `passwd` looked failed although the new password was already in effect.
 
 ## [0.2.3] - 2026-12-08
 

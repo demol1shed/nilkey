@@ -114,7 +114,7 @@ Status WriteFileAtomic(const char* path, std::span<const std::byte> data) {
   // The descriptor is released either way; Linux must not retry close().
   const bool closed = close(dir_fd) == 0;
   if (!replaced.ok()) return replaced;
-  if (!synced.ok() || !closed) return make_error(ErrorCode::kIoError);
+  if (!synced.ok() || !closed) return make_error(ErrorCode::kSavedNotDurable);
   return Ok();
 }
 
